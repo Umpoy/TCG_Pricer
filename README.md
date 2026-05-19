@@ -4,20 +4,26 @@ A Chrome extension for TCGPlayer sellers that matches all your listings to the c
 
 ## How it works
 
-Open your TCGPlayer admin pricing page and hit **⇄ Match Prices**. The extension activates each listing's market price input and syncs your asking price to match it. If a calculated market price falls below your floor, the floor is used instead — so you're always competitive without selling below your minimum. Changes register exactly as if you'd typed them by hand.
+Open your TCGPlayer admin pricing page and hit **⇄ Match Prices**. The extension reads your saved settings and updates every listing in one shot — changes register exactly as if you'd typed them by hand.
+
+Two pricing modes are available via the Settings modal:
+
+- **Adjust Price** — sets each listing to `max(floor, market × (1 + %/100))`. Use the floor to cap the downside and the percentage to stay a fixed margin above market.
+- **Match Market** — sets each listing exactly to the current market price with no adjustment.
 
 ## Features
 
-- **One-click market price matching** — syncs all listings to the current market price instantly
-- **Floor price protection** — listings never drop below your saved minimum
-- **Persistent settings** — your floor price is saved locally and ready every time you open the page
+- **One-click pricing** — updates all listings instantly
+- **Adjust Price mode** — floor price protection plus optional % markup above market
+- **Match Market mode** — pin listings exactly to market price
+- **Persistent settings** — mode, floor, and percentage are saved locally and restored on every visit
 
 ## Usage
 
 1. Navigate to your TCGPlayer admin pricing page (`store.tcgplayer.com/admin/pricing*`)
 2. Two buttons appear in the bottom-right corner:
-   - **⇄ Match Prices** — matches all listings to market price (respecting your floor) in one click
-   - **⚙** — opens Settings to update and save your floor price
+   - **⇄ Match Prices** — applies your saved pricing settings to all listings
+   - **⚙** — opens Settings to configure mode, floor price, and % above market
 
 ## Installation
 
