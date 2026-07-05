@@ -18,43 +18,103 @@ Object.assign(wrapper.style, {
 const matchBtn = document.createElement("button");
 matchBtn.textContent = "⇄ Match Prices";
 Object.assign(matchBtn.style, {
-  padding: "10px 18px",
-  background: "#4caf7d",
+  padding: "14px 18px",
+  background: "linear-gradient(135deg, #4caf7d, #3a9e6e)",
   color: "#fff",
   border: "none",
   borderRadius: "6px",
-  fontFamily: "sans-serif",
+  fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   fontSize: "14px",
-  fontWeight: "bold",
+  fontWeight: "700",
+  letterSpacing: "0.3px",
   cursor: "pointer",
-  boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
+  boxShadow: "0 4px 14px rgba(76, 175, 125, 0.45)",
+  transition: "opacity 0.15s, transform 0.1s, box-shadow 0.15s",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
 });
-matchBtn.addEventListener("mouseenter", () => (matchBtn.style.background = "#3d9e6a"));
-matchBtn.addEventListener("mouseleave", () => (matchBtn.style.background = "#4caf7d"));
-matchBtn.addEventListener("click", () => applyPricing());
+matchBtn.addEventListener("mouseenter", () => {
+  matchBtn.style.opacity = "0.9";
+  matchBtn.style.boxShadow = "0 6px 18px rgba(76, 175, 125, 0.55)";
+});
+matchBtn.addEventListener("mouseleave", () => {
+  matchBtn.style.opacity = "1";
+  matchBtn.style.boxShadow = "0 4px 14px rgba(76, 175, 125, 0.45)";
+});
+matchBtn.addEventListener("mousedown", () => (matchBtn.style.transform = "scale(0.97)"));
+matchBtn.addEventListener("mouseup",   () => (matchBtn.style.transform = "scale(1)"));
+
+const spinnerStyleTag = document.createElement("style");
+spinnerStyleTag.textContent = `
+@keyframes tcg-spin { to { transform: rotate(360deg); } }
+.tcg-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: tcg-spin 0.6s linear infinite;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+`;
+document.head.appendChild(spinnerStyleTag);
+
+const matchBtnDefaultText = matchBtn.textContent;
+
+function setMatchBtnLoading(isLoading) {
+  if (isLoading) {
+    matchBtn.disabled = true;
+    matchBtn.style.cursor = "wait";
+    matchBtn.style.opacity = "0.85";
+    matchBtn.innerHTML = `<span class="tcg-spinner"></span>Matching...`;
+  } else {
+    matchBtn.disabled = false;
+    matchBtn.style.cursor = "pointer";
+    matchBtn.style.opacity = "1";
+    matchBtn.textContent = matchBtnDefaultText;
+  }
+}
+
+matchBtn.addEventListener("click", () => {
+  setMatchBtnLoading(true);
+  // yield to the browser so the spinner paints before the click loop blocks the thread
+  setTimeout(() => {
+    try {
+      applyPricing();
+    } finally {
+      setMatchBtnLoading(false);
+    }
+  }, 0);
+});
 
 const settingsBtn = document.createElement("button");
 settingsBtn.textContent = "⚙";
 settingsBtn.title = "Settings";
 Object.assign(settingsBtn.style, {
   padding: "0",
-  width: "38px",
-  height: "38px",
-  background: "#6b6b6b",
-  color: "#fff",
-  border: "none",
-  borderRadius: "6px",
+  width: "40px",
+  height: "40px",
+  background: "#3a3a5c",
+  color: "#e0e0e0",
+  border: "1px solid #555577",
+  borderRadius: "8px",
   fontFamily: "sans-serif",
-  fontSize: "18px",
+  fontSize: "17px",
   cursor: "pointer",
-  boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
+  boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
   lineHeight: "1",
+  transition: "background 0.15s, transform 0.1s",
 });
-settingsBtn.addEventListener("mouseenter", () => (settingsBtn.style.background = "#555555"));
-settingsBtn.addEventListener("mouseleave", () => (settingsBtn.style.background = "#6b6b6b"));
+settingsBtn.addEventListener("mouseenter", () => (settingsBtn.style.background = "#4a4a70"));
+settingsBtn.addEventListener("mouseleave", () => (settingsBtn.style.background = "#3a3a5c"));
+settingsBtn.addEventListener("mousedown", () => (settingsBtn.style.transform = "scale(0.92)"));
+settingsBtn.addEventListener("mouseup",   () => (settingsBtn.style.transform = "scale(1)"));
 settingsBtn.addEventListener("click", openModal);
 
 wrapper.appendChild(matchBtn);
