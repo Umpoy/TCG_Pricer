@@ -1,6 +1,11 @@
 const STORAGE_KEY_FLOOR   = "tcgPricerFloorPrice";
 const STORAGE_KEY_MODE    = "tcgPricerMode";
 const STORAGE_KEY_PERCENT = "tcgPricerPercent";
+const STORAGE_KEY_MAX     = "tcgPricerMaxPrice";
+
+const MARKET_PRICE_SELECTOR = ".product-listing__market-price span input";
+const PRICE_INPUT_SELECTOR  =
+  ".validation-message-container input[aria-label='Marketplace price for undefined - undefined - undefined - undefined']";
 
 
 const wrapper = document.createElement("div");
@@ -18,7 +23,9 @@ Object.assign(wrapper.style, {
 const matchBtn = document.createElement("button");
 matchBtn.textContent = "⇄ Match Prices";
 Object.assign(matchBtn.style, {
-  padding: "14px 18px",
+  padding: "0 18px",
+  height: "48px",
+  boxSizing: "border-box",
   background: "linear-gradient(135deg, #4caf7d, #3a9e6e)",
   color: "#fff",
   border: "none",
@@ -95,8 +102,9 @@ settingsBtn.textContent = "⚙";
 settingsBtn.title = "Settings";
 Object.assign(settingsBtn.style, {
   padding: "0",
-  width: "40px",
-  height: "40px",
+  width: "48px",
+  height: "48px",
+  boxSizing: "border-box",
   background: "#3a3a5c",
   color: "#e0e0e0",
   border: "1px solid #555577",
@@ -127,6 +135,7 @@ function openModal() {
   const savedMode   = raw === "match" ? "match" : "adjust";
   const savedFloor   = localStorage.getItem(STORAGE_KEY_FLOOR)   || "0.25";
   const savedPercent = localStorage.getItem(STORAGE_KEY_PERCENT) || "0";
+  const savedMax     = localStorage.getItem(STORAGE_KEY_MAX)     || "";
 
   const backdrop = document.createElement("div");
   Object.assign(backdrop.style, {
@@ -177,6 +186,15 @@ function openModal() {
       Prices will be set exactly to market price with no adjustment.
     </div>
 
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin-bottom:6px;">
+      <span style="font-size:12px;color:#aaa;white-space:nowrap;">Max price to change ($)</span>
+      <input id="tcg-max-input" type="number" min="0" step="0.01" value="${savedMax}" placeholder="No limit"
+        style="padding:8px;border:1px solid #555;border-radius:4px;background:#16213e;color:#e0e0e0;font-size:15px;outline:none;width:100%;box-sizing:border-box;" />
+    </div>
+    <div style="font-size:11px;color:#888;margin-bottom:16px;">
+      Cards priced above this are left alone, and no card is raised above it. Leave blank for no limit.
+    </div>
+
     <div style="display:flex;gap:8px;justify-content:flex-end;">
       <button id="tcg-cancel-btn"
         style="padding:8px 14px;background:transparent;color:#aaa;border:1px solid #555;
@@ -223,6 +241,13 @@ function openModal() {
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
 
   box.querySelector("#tcg-save-btn").addEventListener("click", () => {
+    const maxInput = box.querySelector("#tcg-max-input");
+    const maxRaw   = maxInput.value.trim();
+    const max      = parseFloat(maxRaw);
+    if (maxRaw !== "" && (isNaN(max) || max < 0)) {
+      maxInput.style.borderColor = "#e06060";
+      return;
+    }
     if (activeMode === "adjust") {
       const floor = parseFloat(box.querySelector("#tcg-floor-input").value);
       const pct   = parseFloat(box.querySelector("#tcg-percent-input").value);
@@ -237,6 +262,8 @@ function openModal() {
       localStorage.setItem(STORAGE_KEY_FLOOR, floor.toFixed(2));
       localStorage.setItem(STORAGE_KEY_PERCENT, pct.toString());
     }
+    if (maxRaw === "") localStorage.removeItem(STORAGE_KEY_MAX);
+    else localStorage.setItem(STORAGE_KEY_MAX, max.toFixed(2));
     localStorage.setItem(STORAGE_KEY_MODE, activeMode);
     close();
   });
@@ -249,25 +276,65 @@ function openModal() {
 }
 
 
-function applyPricing() {
-  const mode = localStorage.getItem(STORAGE_KEY_MODE) || "adjust";
+// Walk up from a row's market-price button to the nearest ancestor holding exactly
+// one price input: that is the price input for the same row.
+function findRowPriceInput(marketEl) {
+  for (let node = marketEl.parentElement; node && node !== document.body; node = node.parentElement) {
+    const inputs = $(node).find(PRICE_INPUT_SELECTOR);
+    if (inputs.length === 1) return inputs;
+    if (inputs.length > 1) return null;
+  }
+  return null;
+}
 
-  $('.product-listing__market-price span input').each(function() {
+function setPrice($input, value) {
+  $input.val(value).trigger("input").trigger("change");
+}
+
+function applyPricing() {
+  const mode     = localStorage.getItem(STORAGE_KEY_MODE) || "adjust";
+  const floor    = parseFloat(localStorage.getItem(STORAGE_KEY_FLOOR)   || "0.25");
+  const pct      = parseFloat(localStorage.getItem(STORAGE_KEY_PERCENT) || "0");
+  const maxRaw   = localStorage.getItem(STORAGE_KEY_MAX);
+  const max      = maxRaw ? parseFloat(maxRaw) : NaN;
+  const hasLimit = !isNaN(max);
+
+  let skipped = 0;
+
+  $(MARKET_PRICE_SELECTOR).each(function() {
+    const $price = findRowPriceInput(this);
+
+    if (!$price) {
+      // can't read this row's price, so only touch it when there's no limit to enforce
+      if (hasLimit) skipped++;
+      else $(this).click();
+      return;
+    }
+
+    const original    = $price.val();
+    const originalNum = parseFloat(original);
+
+    // card is already priced over the limit: leave it alone
+    if (hasLimit && originalNum > max) {
+      skipped++;
+      return;
+    }
+
     $(this).click();
+
+    if (mode !== "match") {
+      const current = parseFloat($price.val());
+      if (!isNaN(current)) {
+        setPrice($price, Math.max(floor, current * (1 + pct / 100)).toFixed(2));
+      }
+    }
+
+    // new price would go over the limit: put back what it had
+    if (hasLimit && parseFloat($price.val()) > max) {
+      setPrice($price, original);
+      skipped++;
+    }
   });
 
-  if (mode === "match") return;
-
-  const floor = parseFloat(localStorage.getItem(STORAGE_KEY_FLOOR)   || "0.25");
-  const pct   = parseFloat(localStorage.getItem(STORAGE_KEY_PERCENT) || "0");
-
-  $(".validation-message-container")
-    .find("input[aria-label='Marketplace price for undefined - undefined - undefined - undefined']")
-    .each(function() {
-      const current = parseFloat($(this).val());
-      if (!isNaN(current)) {
-        const newPrice = Math.max(floor, current * (1 + pct / 100));
-        $(this).val(newPrice.toFixed(2)).trigger("input").trigger("change");
-      }
-    });
+  if (skipped) console.log(`[TCG Pricer] Left ${skipped} card(s) unchanged (limit $${max.toFixed(2)})`);
 }
